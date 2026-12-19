@@ -53,12 +53,11 @@ func (vx *Vaxis) applyQuirks() {
 		// Asciinema doesn't support any advanced image protocols
 		vx.graphicsProtocol = halfBlock
 	}
-	if os.Getenv("VAXIS_FORCE_LEGACY_SGR") != "" {
-		sgrParamSeparator = ';'
-		fgIndexSet = strings.ReplaceAll(fgIndexSet, ":", ";")
-		fgRGBSet = strings.ReplaceAll(fgRGBSet, ":", ";")
-		bgIndexSet = strings.ReplaceAll(bgIndexSet, ":", ";")
-		bgRGBSet = strings.ReplaceAll(bgRGBSet, ":", ";")
+	// Terminal.app ignores colors whose SGR parameters are separated by
+	// colons. It doesn't answer XTVERSION, so it's known by TERM_PROGRAM,
+	// which an SSH session doesn't forward.
+	if os.Getenv("VAXIS_FORCE_LEGACY_SGR") != "" || os.Getenv("TERM_PROGRAM") == "Apple_Terminal" {
+		useLegacySGR()
 	}
 	if os.Getenv("VAXIS_FORCE_WCWIDTH") != "" {
 		vx.caps.unicodeCore = false
@@ -77,4 +76,14 @@ func (vx *Vaxis) applyQuirks() {
 	if os.Getenv("VAXIS_FORCE_XTWINOPS") != "" {
 		vx.xtwinops = true
 	}
+}
+
+// useLegacySGR separates SGR color parameters with semicolons, which every
+// terminal reads, rather than the colons of ITU T.416.
+func useLegacySGR() {
+	sgrParamSeparator = ';'
+	fgIndexSet = strings.ReplaceAll(fgIndexSet, ":", ";")
+	fgRGBSet = strings.ReplaceAll(fgRGBSet, ":", ";")
+	bgIndexSet = strings.ReplaceAll(bgIndexSet, ":", ";")
+	bgRGBSet = strings.ReplaceAll(bgRGBSet, ":", ";")
 }
