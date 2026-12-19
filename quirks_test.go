@@ -1,6 +1,9 @@
 package vaxis
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestTmuxUnicodeQuirk(t *testing.T) {
 	for _, env := range []string{
@@ -64,4 +67,34 @@ func TestTmuxUnicodeQuirk(t *testing.T) {
 			t.Error("quirk ignored VAXIS_FORCE_WCWIDTH")
 		}
 	})
+}
+
+func TestLegacySGRForTerminalApp(t *testing.T) {
+	saved := [5]any{sgrParamSeparator, fgIndexSet, fgRGBSet, bgIndexSet, bgRGBSet}
+	defer func() {
+		sgrParamSeparator = saved[0].(byte)
+		fgIndexSet, fgRGBSet = saved[1].(string), saved[2].(string)
+		bgIndexSet, bgRGBSet = saved[3].(string), saved[4].(string)
+	}()
+	t.Setenv("VAXIS_FORCE_LEGACY_SGR", "")
+
+	t.Setenv("TERM_PROGRAM", "iTerm.app")
+	(&Vaxis{}).applyQuirks()
+	if sgrParamSeparator != ':' || fgRGBSet != "\x1b[38:2:%d:%d:%dm" {
+		t.Fatalf("other terminals keep colon SGR, got %q", fgRGBSet)
+	}
+
+	t.Setenv("TERM_PROGRAM", "Apple_Terminal")
+	(&Vaxis{}).applyQuirks()
+	if sgrParamSeparator != ';' {
+		t.Errorf("separator = %q, want ';'", sgrParamSeparator)
+	}
+	for _, got := range []string{fgIndexSet, fgRGBSet, bgIndexSet, bgRGBSet} {
+		if got != strings.ReplaceAll(got, ":", ";") {
+			t.Errorf("Terminal.app sequence %q still has colons", got)
+		}
+	}
+	if fgRGBSet != "\x1b[38;2;%d;%d;%dm" {
+		t.Errorf("fgRGBSet = %q", fgRGBSet)
+	}
 }
